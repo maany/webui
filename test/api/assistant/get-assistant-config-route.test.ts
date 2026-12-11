@@ -55,6 +55,20 @@ describe('GET /api/feature/get-assistant-config', () => {
         expect((await GET(req())).status).toBe(404);
     });
 
+    it('returns 404 for an account outside ASSISTANT_ALLOWED_ACCOUNTS', async () => {
+        process.env.FEATURE_ASSISTANT = 'true';
+        process.env.ASSISTANT_ALLOWED_ACCOUNTS = 'root';
+        signIn();
+        expect((await GET(req())).status).toBe(404);
+    });
+
+    it('returns the config for an account in ASSISTANT_ALLOWED_ACCOUNTS', async () => {
+        process.env.FEATURE_ASSISTANT = 'true';
+        process.env.ASSISTANT_ALLOWED_ACCOUNTS = 'root,jdoe';
+        signIn();
+        expect((await GET(req())).status).toBe(200);
+    });
+
     it('returns 401 without a session', async () => {
         process.env.FEATURE_ASSISTANT = 'true';
         expect((await GET(req())).status).toBe(401);

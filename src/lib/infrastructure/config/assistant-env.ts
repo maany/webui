@@ -28,6 +28,7 @@ export const ASSISTANT_ENV_KEYS = [
     'ASSISTANT_SCOPE_EXTRA_TOPICS',
     'ASSISTANT_SCOPE_MODEL',
     'ASSISTANT_MAX_TOOL_CALLS',
+    'ASSISTANT_ALLOWED_ACCOUNTS',
 ] as const;
 
 export type AssistantEnvKey = (typeof ASSISTANT_ENV_KEYS)[number];

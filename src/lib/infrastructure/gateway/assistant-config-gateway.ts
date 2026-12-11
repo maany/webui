@@ -248,6 +248,15 @@ class AssistantConfigGateway implements AssistantConfigGatewayOutputPort {
         return parseUserSalt(env.ASSISTANT_TELEMETRY_USER_SALT);
     }
 
+    async getAllowedAccounts(): Promise<string[]> {
+        const accounts: string[] = [];
+        for (const part of (this.readEnv().ASSISTANT_ALLOWED_ACCOUNTS ?? '').split(',')) {
+            const entry = part.trim().toLowerCase();
+            if (entry && !accounts.includes(entry)) accounts.push(entry);
+        }
+        return accounts;
+    }
+
     /** Same checks as `telemetry.operatorSink`, so the relay and the browser always agree. */
     async getTelemetryRelayConfig(): Promise<AssistantTelemetryRelayConfig | undefined> {
         const env = this.readEnv();

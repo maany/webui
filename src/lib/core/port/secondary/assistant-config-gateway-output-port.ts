@@ -63,4 +63,9 @@ export default interface AssistantConfigGatewayOutputPort {
      * is not a valid http(s) URL or hashUser is on without a valid salt (the cases where operatorSink is false).
      */
     getTelemetryRelayConfig?(): Promise<AssistantTelemetryRelayConfig | undefined>;
+    /**
+     * Accounts that may use Rucio bot (ASSISTANT_ALLOWED_ACCOUNTS), lower-cased `account` or `account@vo` entries.
+     * Empty means every account. Server-only: never send the list to a browser.
+     */
+    getAllowedAccounts(): Promise<string[]>;
 }

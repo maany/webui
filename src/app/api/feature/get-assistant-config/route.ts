@@ -6,6 +6,7 @@ import { BaseController } from '@/lib/sdk/controller';
 import { GetAssistantConfigControllerParameters } from '@/lib/infrastructure/controller/get-assistant-config-controller';
 import { executeAuthenticatedController } from '@/lib/infrastructure/adapters/app-router-controller-adapter';
 import { withFeature } from '@/lib/infrastructure/adapters/with-feature';
+import { isAssistantAllowedForSession } from '@/lib/infrastructure/assistant/assistant-access';
 
 /**
  * GET /api/feature/get-assistant-config
@@ -14,6 +15,9 @@ import { withFeature } from '@/lib/infrastructure/adapters/with-feature';
  */
 async function getHandler() {
     try {
+        if (!(await isAssistantAllowedForSession())) {
+            return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        }
         const controller = appContainer.get<BaseController<GetAssistantConfigControllerParameters, void>>(CONTROLLERS.GET_ASSISTANT_CONFIG);
         return executeAuthenticatedController(controller, {});
     } catch (error) {

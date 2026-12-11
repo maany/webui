@@ -7,6 +7,7 @@ import type FeatureConfigGatewayOutputPort from '@/lib/core/port/secondary/featu
 import type AssistantConfigGatewayOutputPort from '@/lib/core/port/secondary/assistant-config-gateway-output-port';
 import type { AssistantRelayConfig } from '@/lib/core/port/secondary/assistant-config-gateway-output-port';
 import { getSessionUser } from '@/lib/infrastructure/auth/nextauth-session-utils';
+import { isAssistantAllowedFor } from './assistant-access';
 import { relayRateLimiter, relayStreamLimiter } from './relay-rate-limiter';
 import { buildUpstreamHeaders, buildUpstreamUrl } from './relay-upstream';
 import { CHAT_PATHS, checkTurnScope, extractNewUserTurnText } from './relay-scope';
@@ -99,7 +100,7 @@ function hasOwnPath(paths: Record<string, 'GET' | 'POST'>, subpath: string): boo
 
 /**
  * Forwards one request from the browser to the operator model at ASSISTANT_DEFAULT_BASE_URL.
- * Checks, in order: assistant flag, session, operator config, allow-listed subpath and method,
+ * Checks, in order: assistant flag, session, ASSISTANT_ALLOWED_ACCOUNTS, operator config, allow-listed subpath and method,
  * per-session rate limit, JSON body. Only content-type and accept are forwarded; the operator
  * key is injected here. The upstream body is streamed back unchanged. Bodies are never logged.
  */
@@ -109,6 +110,7 @@ export async function relayLlmRequest(request: NextRequest, path: string[]): Pro
 
     const user = await getSessionUser();
     if (!user || !user.isLoggedIn) return reply(401, 'unauthorized');
+    if (!(await isAssistantAllowedFor(user))) return reply(404, 'Not found');
 
     const relay = await appContainer.get<AssistantConfigGatewayOutputPort>(GATEWAYS.ASSISTANT_CONFIG).getRelayConfig();
     if (!relay) return reply(404, 'Not found');

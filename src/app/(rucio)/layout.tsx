@@ -7,6 +7,7 @@ import appContainer from '@/lib/infrastructure/ioc/container-config';
 import CONTROLLERS from '@/lib/infrastructure/ioc/ioc-symbols-controllers';
 import GetSiteHeaderController, { GetSiteHeaderControllerParameters } from '@/lib/infrastructure/controller/get-site-header-controller';
 import { FeatureProvider } from '@/component-library/features/feature-flags/FeatureProvider';
+import { withSessionAssistantAccess } from '@/lib/infrastructure/assistant/assistant-access';
 import GATEWAYS from '@/lib/infrastructure/ioc/ioc-symbols-gateway';
 import FeatureConfigGatewayOutputPort from '@/lib/core/port/secondary/feature-config-gateway-output-port';
 
@@ -66,7 +67,7 @@ export default async function RucioLayout({ children }: { children: React.ReactN
     const { data: siteHeader, error: siteHeaderError } = await fetchSiteHeader();
 
     const featureGateway = appContainer.get<FeatureConfigGatewayOutputPort>(GATEWAYS.FEATURE_CONFIG);
-    const features = await featureGateway.enabledSet();
+    const features = await withSessionAssistantAccess(await featureGateway.enabledSet());
 
     // FeatureProvider wraps Providers so the client widgets mounted there (command
     // palette, tips panel) can read the feature flags too.

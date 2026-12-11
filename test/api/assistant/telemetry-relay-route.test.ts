@@ -98,6 +98,7 @@ describe('POST /api/assistant/telemetry', () => {
         delete process.env.ASSISTANT_TELEMETRY_OTLP_HEADERS;
         delete process.env.ASSISTANT_TELEMETRY_HASH_USER;
         delete process.env.ASSISTANT_RELAY_RATE_LIMIT;
+        delete process.env.ASSISTANT_ALLOWED_ACCOUNTS;
         saltSpy?.mockRestore();
         saltSpy = undefined;
     });
@@ -106,6 +107,12 @@ describe('POST /api/assistant/telemetry', () => {
         process.env.FEATURE_ASSISTANT = 'false';
         const res = await POST(req());
         expect(res.status).toBe(404);
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 for an account outside ASSISTANT_ALLOWED_ACCOUNTS', async () => {
+        process.env.ASSISTANT_ALLOWED_ACCOUNTS = 'root';
+        expect((await POST(req())).status).toBe(404);
         expect(fetchMock).not.toHaveBeenCalled();
     });
 

@@ -26,6 +26,7 @@ describe('GetAssistantConfigUseCase', () => {
             getAssistantConfig: jest.fn(async () => DEFAULT_ASSISTANT_CONFIG),
             getRelayConfig: jest.fn(),
             getTelemetryUserSalt: jest.fn(),
+            getAllowedAccounts: jest.fn(async () => []),
         };
         const calls = await run(gateway);
         expect(calls.success).toEqual({ status: 'success', config: DEFAULT_ASSISTANT_CONFIG });
@@ -39,6 +40,7 @@ describe('GetAssistantConfigUseCase', () => {
             }),
             getRelayConfig: jest.fn(),
             getTelemetryUserSalt: jest.fn(),
+            getAllowedAccounts: jest.fn(async () => []),
         };
         expect((await run(gateway)).error).toMatchObject({ status: 'error', type: 'AssistantConfigUnavailableError', code: 500 });
     });

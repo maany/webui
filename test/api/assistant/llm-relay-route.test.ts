@@ -30,6 +30,7 @@ const ENV_KEYS = [
     'ASSISTANT_LLM_UPSTREAM_MAX_MS',
     'ASSISTANT_LLM_MAX_CONCURRENT_STREAMS',
     'ASSISTANT_SCOPE_MODE',
+    'ASSISTANT_ALLOWED_ACCOUNTS',
 ];
 
 const signInAs = (account: string) =>
@@ -92,6 +93,20 @@ describe('/api/assistant/llm/[...path]', () => {
         const res = await POST(post(COMPLETIONS_URL, BODY), ctx('chat', 'completions'));
         expect(res.status).toBe(401);
         expect(upstream).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 for an account outside ASSISTANT_ALLOWED_ACCOUNTS', async () => {
+        process.env.ASSISTANT_ALLOWED_ACCOUNTS = 'root,jdoe@atl';
+        const res = await POST(post(COMPLETIONS_URL, BODY), ctx('chat', 'completions'));
+        expect(res.status).toBe(404);
+        expect(upstream).not.toHaveBeenCalled();
+    });
+
+    it('relays for an account in ASSISTANT_ALLOWED_ACCOUNTS', async () => {
+        process.env.ASSISTANT_ALLOWED_ACCOUNTS = 'root, jdoe@def';
+        const res = await POST(post(COMPLETIONS_URL, BODY), ctx('chat', 'completions'));
+        expect(res.status).toBe(200);
+        expect(upstream).toHaveBeenCalledTimes(1);
     });
 
     it('returns 404 when no operator default is configured', async () => {

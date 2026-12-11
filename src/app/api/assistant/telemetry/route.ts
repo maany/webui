@@ -6,6 +6,7 @@ import type FeatureConfigGatewayOutputPort from '@/lib/core/port/secondary/featu
 import type AssistantConfigGatewayOutputPort from '@/lib/core/port/secondary/assistant-config-gateway-output-port';
 import { getSession, getSessionUser } from '@/lib/infrastructure/auth/nextauth-session-utils';
 import { relayTelemetry, telemetryRelayRateLimiter } from '@/lib/infrastructure/assistant/telemetry-relay';
+import { isAssistantAllowedForSession } from '@/lib/infrastructure/assistant/assistant-access';
 
 /**
  * POST /api/assistant/telemetry
@@ -15,7 +16,9 @@ import { relayTelemetry, telemetryRelayRateLimiter } from '@/lib/infrastructure/
 export async function POST(request: NextRequest) {
     const assistantConfig = appContainer.get<AssistantConfigGatewayOutputPort>(GATEWAYS.ASSISTANT_CONFIG);
     return relayTelemetry(request, {
-        assistantEnabled: () => appContainer.get<FeatureConfigGatewayOutputPort>(GATEWAYS.FEATURE_CONFIG).isEnabled('assistant'),
+        assistantEnabled: async () =>
+            (await appContainer.get<FeatureConfigGatewayOutputPort>(GATEWAYS.FEATURE_CONFIG).isEnabled('assistant')) &&
+            (await isAssistantAllowedForSession()),
         session: async () => {
             const user = await getSessionUser();
             if (!user || !user.isLoggedIn) {

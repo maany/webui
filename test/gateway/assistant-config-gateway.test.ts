@@ -57,6 +57,7 @@ describe('AssistantConfigGateway', () => {
                 'ASSISTANT_SCOPE_EXTRA_TOPICS',
                 'ASSISTANT_SCOPE_MODEL',
                 'ASSISTANT_MAX_TOOL_CALLS',
+                'ASSISTANT_ALLOWED_ACCOUNTS',
             ].sort(),
         );
     });
@@ -65,6 +66,22 @@ describe('AssistantConfigGateway', () => {
         await expect(gateway().getAssistantConfig()).resolves.toEqual(DEFAULT_ASSISTANT_CONFIG);
         await expect(gateway().getRelayConfig()).resolves.toBeUndefined();
         await expect(gateway().getTelemetryUserSalt()).resolves.toBeUndefined();
+    });
+
+    it('allows every account when ASSISTANT_ALLOWED_ACCOUNTS is unset or blank', async () => {
+        await expect(gateway().getAllowedAccounts()).resolves.toEqual([]);
+        setEnv({ ASSISTANT_ALLOWED_ACCOUNTS: ' , ' });
+        await expect(gateway().getAllowedAccounts()).resolves.toEqual([]);
+    });
+
+    it('reads ASSISTANT_ALLOWED_ACCOUNTS as trimmed, lower-cased, unique entries', async () => {
+        setEnv({ ASSISTANT_ALLOWED_ACCOUNTS: 'root, JDoe@ATL ,,root,alice' });
+        await expect(gateway().getAllowedAccounts()).resolves.toEqual(['root', 'jdoe@atl', 'alice']);
+    });
+
+    it('never sends the allowed accounts to the browser', async () => {
+        setEnv({ ASSISTANT_ALLOWED_ACCOUNTS: 'root' });
+        expect(JSON.stringify(await gateway().getAssistantConfig())).not.toContain('root');
     });
 
     it('does not share the default kinds array with callers', async () => {

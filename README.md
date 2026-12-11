@@ -142,6 +142,7 @@ The `ASSISTANT_*` variables are only read when `FEATURE_ASSISTANT` is true. Inva
 
 | Variable | Description | Default |
 |---|---|---|
+| `ASSISTANT_ALLOWED_ACCOUNTS` | Comma separated accounts that may use Rucio bot: `account` (any VO) or `account@vo`. Others do not see it, and its routes answer 404 | all accounts |
 | `ASSISTANT_WRITE_POLICY_CAP` | Most permissive policy users may choose for write tools: `deny`, `ask` or `allow` | `ask` |
 | `ASSISTANT_HIGH_RISK_POLICY_CAP` | Cap for high-risk tools: `deny` or `ask` (`allow` is not accepted) | `ask` |
 | `ASSISTANT_ALLOW_BYOK` | Whether users may add their own providers and keys | `true` |
