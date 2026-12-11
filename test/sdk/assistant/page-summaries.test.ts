@@ -117,6 +117,13 @@ describe('page summaries', () => {
         expect(describeRulePage({ id: 'abc123' })).toBe('Rule abc123, details are loading or failed to load.');
     });
 
+    it('uses the state labels the page shows', () => {
+        expect(describeRulePage({ id: 'abc123', meta: { ...ruleMeta, state: RuleState.WAITING_APPROVAL } })).toContain('state Waiting Approval,');
+        expect(describeSubscriptionPage({ account: 'jdoe', name: 'sub1', meta: { ...subscription, state: SubscriptionState.BROKEN } })).toContain(
+            'state Broken,',
+        );
+    });
+
     it('describes an RSE with its first attributes', () => {
         const attributes = Array.from({ length: 12 }, (_, index) => ({ key: `k${index}`, value: index }));
         const summary = describeRSEPage({ name: 'CERN-PROD', meta: rseMeta, attributes });
@@ -170,7 +177,7 @@ describe('page summaries', () => {
 
     it('describes a subscription', () => {
         expect(describeSubscriptionPage({ account: 'jdoe', name: 'sub1', meta: subscription })).toBe(
-            'Subscription jdoe:sub1, state A, retroactive no, policy 0, last processed 2026-01-03T00:00:00Z, ' +
+            'Subscription jdoe:sub1, state Active, retroactive no, policy 0, last processed 2026-01-03T00:00:00Z, ' +
                 'lifetime 2027-01-01T00:00:00Z. Filter: {"scope": ["user.jdoe"]}',
         );
     });

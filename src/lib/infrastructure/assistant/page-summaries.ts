@@ -1,4 +1,5 @@
 import type { RSEAttribute } from '@/lib/core/entity/rucio';
+import { ruleStateString, subscriptionStateString } from '@/lib/core/service/state-to-string';
 import type { DIDMetaViewModel } from '@/lib/infrastructure/data/view-model/did';
 import type { RuleMetaViewModel } from '@/lib/infrastructure/data/view-model/rule';
 import type { RSEDetailsViewModel } from '@/lib/infrastructure/data/view-model/rse';
@@ -30,7 +31,7 @@ export function describeRulePage(input: { id: string; meta?: RuleMetaViewModel |
     const { meta } = input;
     if (!meta) return loading(`Rule ${input.id}`);
     return clampSummary(
-        `Rule ${input.id}, state ${meta.state}, DID ${meta.scope}:${meta.name}, account ${meta.account}, ` +
+        `Rule ${input.id}, state ${ruleStateString[meta.state] ?? meta.state}, DID ${meta.scope}:${meta.name}, account ${meta.account}, ` +
             `RSE expression ${meta.rse_expression}, ${meta.copies} ${meta.copies === 1 ? 'copy' : 'copies'}, ` +
             `locks OK ${meta.locks_ok_cnt}, replicating ${meta.locks_replicating_cnt}, stuck ${meta.locks_stuck_cnt}, ` +
             `activity ${meta.activity}, expires ${meta.expires_at ?? 'never'}.`,
@@ -73,7 +74,8 @@ export function describeSubscriptionPage(input: { account: string; name: string;
     const { meta } = input;
     if (!meta) return loading(`Subscription ${input.account}:${input.name}`);
     return clampSummary(
-        `Subscription ${meta.account}:${meta.name}, state ${meta.state}, retroactive ${yesNo(meta.retroactive)}, policy ${meta.policyid}, ` +
+        `Subscription ${meta.account}:${meta.name}, state ${subscriptionStateString[meta.state] ?? meta.state}, ` +
+            `retroactive ${yesNo(meta.retroactive)}, policy ${meta.policyid}, ` +
             `last processed ${meta.last_processed}, lifetime ${meta.lifetime}. Filter: ${meta.filter}`,
     );
 }
