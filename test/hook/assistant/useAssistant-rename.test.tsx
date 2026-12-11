@@ -4,7 +4,7 @@ import { createAssistantEventBus } from '@/lib/infrastructure/assistant/event-bu
 import { InMemoryConversationRepository } from '@/lib/infrastructure/assistant/in-memory-conversation-repository';
 import type { AgentRunner, AgentRunnerDeps, RunnerUpdate } from '@/lib/infrastructure/assistant/tanstack-agent-runner';
 import { useAssistantController, type AssistantControllerDeps } from '@/lib/infrastructure/hooks/useAssistant';
-import { makeConversation, makeNoopHandles, makePages } from 'test/fixtures/assistant-fixtures';
+import { makeConversation, makeNoopHandles, makePages, pinDateToFixtureNow } from 'test/fixtures/assistant-fixtures';
 
 const PROVIDER: ResolvedProvider = {
     providerId: 'operator',
@@ -45,6 +45,8 @@ function setup(
     const hook = renderHook(() => useAssistantController(deps('root@def')));
     return { hook, repository };
 }
+
+pinDateToFixtureNow();
 
 describe('renameConversation', () => {
     it('persists a trimmed, single-line, capped title and keeps updatedAt', async () => {

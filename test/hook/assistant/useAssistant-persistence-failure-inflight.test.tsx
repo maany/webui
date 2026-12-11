@@ -9,7 +9,7 @@ import type { AgentRunner, AgentRunnerDeps, RunnerUpdate } from '@/lib/infrastru
 import { MAY_HAVE_LANDED } from '@/lib/infrastructure/assistant/tool-error';
 import { registerTools, resetToolRegistryForTests } from '@/lib/infrastructure/assistant/tool-registry';
 import { useAssistantController, type AssistantControllerDeps } from '@/lib/infrastructure/hooks/useAssistant';
-import { makeConversation, makeNoopHandles, makePages, makeTool } from 'test/fixtures/assistant-fixtures';
+import { makeConversation, makeNoopHandles, makePages, makeTool, pinDateToFixtureNow } from 'test/fixtures/assistant-fixtures';
 
 type ToolCallPart = Extract<MessagePart, { type: 'tool-call' }>;
 
@@ -137,6 +137,8 @@ afterEach(() => {
     resetToolRegistryForTests();
     jest.restoreAllMocks();
 });
+
+pinDateToFixtureNow();
 
 describe('useAssistantController when a save fails while another tool is in flight', () => {
     it('aborts an in-flight read tool and closes its part as aborted, without the write warning', async () => {

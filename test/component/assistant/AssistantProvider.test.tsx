@@ -33,7 +33,7 @@ import { OFF_TOPIC_ERROR } from '@/lib/infrastructure/assistant/runner-errors';
 import type { AgentRunner, AgentRunnerDeps, RunnerUpdate } from '@/lib/infrastructure/assistant/tanstack-agent-runner';
 import type { AssistantConversationRepositoryPort } from '@/lib/core/port/secondary/assistant-conversation-repository-port';
 import { FEATURE_REGISTRY, type FeatureFlagMap, type FeatureKey } from '@/lib/core/entity/feature-config';
-import { makeConversation, makeNoopHandles } from 'test/fixtures/assistant-fixtures';
+import { makeConversation, makeNoopHandles, pinDateToFixtureNow } from 'test/fixtures/assistant-fixtures';
 
 const allFlags = (): FeatureFlagMap => {
     const map = {} as FeatureFlagMap;
@@ -83,6 +83,8 @@ function setup(options: { repository?: AssistantConversationRepositoryPort; scri
     );
     return { repository, handles, runnerDeps, view, assistant: () => current, gate: () => gate };
 }
+
+pinDateToFixtureNow();
 
 describe('AssistantProvider data tools wiring', () => {
     beforeEach(() => localStorage.clear());

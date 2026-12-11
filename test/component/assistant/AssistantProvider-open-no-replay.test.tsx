@@ -42,7 +42,7 @@ import { getAssistantDataHandleStore } from '@/lib/infrastructure/assistant/duck
 import { FEATURE_REGISTRY, type FeatureFlagMap, type FeatureKey } from '@/lib/core/entity/feature-config';
 import { fakeText } from '@tanstack/ai/testing';
 import { createAgentRunner } from '@/lib/infrastructure/assistant/tanstack-agent-runner';
-import { makeConversation, makeNoopHandles, makeUserMessage } from 'test/fixtures/assistant-fixtures';
+import { makeConversation, makeNoopHandles, makeUserMessage, pinDateToFixtureNow } from 'test/fixtures/assistant-fixtures';
 
 const allFlags = (): FeatureFlagMap => {
     const m = {} as FeatureFlagMap;
@@ -51,6 +51,8 @@ const allFlags = (): FeatureFlagMap => {
     });
     return m;
 };
+
+pinDateToFixtureNow();
 
 it('opening a stored chat whose last tool call was navigate runs nothing, navigates nowhere and keeps the panel open', async () => {
     window.matchMedia = jest

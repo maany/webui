@@ -8,7 +8,7 @@ import { CONTEXT_OVERFLOW_ERROR, SESSION_EXPIRED_ERROR } from '@/lib/infrastruct
 import type { AgentRunner, AgentRunnerDeps, RunnerUpdate } from '@/lib/infrastructure/assistant/tanstack-agent-runner';
 import { registerTools, resetToolRegistryForTests } from '@/lib/infrastructure/assistant/tool-registry';
 import { useAssistantController, type AssistantControllerDeps } from '@/lib/infrastructure/hooks/useAssistant';
-import { makeConversation, makeNoopHandles, makePages, makeTool } from 'test/fixtures/assistant-fixtures';
+import { makeConversation, makeNoopHandles, makePages, makeTool, pinDateToFixtureNow } from 'test/fixtures/assistant-fixtures';
 
 const PROVIDER: ResolvedProvider = {
     providerId: 'operator',
@@ -112,6 +112,8 @@ function setup(scripts: Script[], overrides: Partial<AssistantControllerDeps> = 
 }
 
 afterEach(() => resetToolRegistryForTests());
+
+pinDateToFixtureNow();
 
 describe('useAssistantController', () => {
     it('goes idle -> streaming -> idle and persists the conversation with usage', async () => {

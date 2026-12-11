@@ -7,6 +7,40 @@ import type { AssistantPageActionRegistryPort } from '@/lib/core/port/secondary/
 import type { RunnerUpdate } from '@/lib/infrastructure/assistant/tanstack-agent-runner';
 import type { RegisteredTool, ToolExecutionContext } from '@/lib/infrastructure/assistant/tool-types';
 
+/** Just after the fixture dates below. */
+export const FIXTURE_NOW = '2026-10-27T12:00:00.000Z';
+
+/**
+ * Pins Date, and only Date, to FIXTURE_NOW for every test of the calling file. The chat controller applies
+ * retention on mount, so without this the dated fixtures age out once the real clock is past the window.
+ */
+export function pinDateToFixtureNow(): void {
+    beforeEach(() => {
+        jest.useFakeTimers({
+            now: new Date(FIXTURE_NOW),
+            doNotFake: [
+                'hrtime',
+                'nextTick',
+                'performance',
+                'queueMicrotask',
+                'requestAnimationFrame',
+                'cancelAnimationFrame',
+                'requestIdleCallback',
+                'cancelIdleCallback',
+                'setImmediate',
+                'clearImmediate',
+                'setInterval',
+                'clearInterval',
+                'setTimeout',
+                'clearTimeout',
+            ],
+        });
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+}
+
 export function makeSpec<I>(name: string, risk: ToolRisk, input: z.ZodType<I>): ToolSpec<I> {
     return {
         name,
