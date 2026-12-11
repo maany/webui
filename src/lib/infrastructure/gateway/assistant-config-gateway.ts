@@ -1,6 +1,5 @@
-import { inject, injectable } from 'inversify';
 import { z } from 'zod';
-import type EnvConfigGatewayOutputPort from '@/lib/core/port/secondary/env-config-gateway-output-port';
+import type { ConfigReader } from '@/lib/core/entity/app-config';
 import type AssistantConfigGatewayOutputPort from '@/lib/core/port/secondary/assistant-config-gateway-output-port';
 import type {
     AssistantRelayConfig,
@@ -16,41 +15,10 @@ import {
     type OperatorProviderInfo,
 } from '@/lib/core/entity/assistant/provider-config';
 import { TOOL_POLICIES, type ToolPolicy } from '@/lib/core/entity/assistant/tool';
-import GATEWAYS from '@/lib/infrastructure/ioc/ioc-symbols-gateway';
+import type { AssistantEnv } from '@/lib/infrastructure/config/assistant-env';
 import { loadOperatorSkills } from '@/lib/infrastructure/assistant/operator-skills-loader';
 
-/** Every operator variable of spec section 5.2, plus ASSISTANT_TELEMETRY_USER_SALT (server-only). */
-export const ASSISTANT_ENV_KEYS = [
-    'ASSISTANT_WRITE_POLICY_CAP',
-    'ASSISTANT_HIGH_RISK_POLICY_CAP',
-    'ASSISTANT_ALLOW_BYOK',
-    'ASSISTANT_ALLOWED_PROVIDER_KINDS',
-    'ASSISTANT_DEFAULT_PROVIDER_KIND',
-    'ASSISTANT_DEFAULT_BASE_URL',
-    'ASSISTANT_DEFAULT_API_KEY',
-    'ASSISTANT_DEFAULT_MODEL',
-    'ASSISTANT_DEFAULT_MODEL_LABEL',
-    'ASSISTANT_DEFAULT_CONTEXT_WINDOW',
-    'ASSISTANT_SKILLS_DIR',
-    'ASSISTANT_TELEMETRY_OTLP_ENDPOINT',
-    'ASSISTANT_TELEMETRY_OTLP_HEADERS',
-    'ASSISTANT_TELEMETRY_ALLOW_USER_SINKS',
-    'ASSISTANT_TELEMETRY_CONTENT_CAP',
-    'ASSISTANT_TELEMETRY_HASH_USER',
-    'ASSISTANT_TELEMETRY_USER_SALT',
-    'ASSISTANT_PRICES_JSON',
-    'ASSISTANT_RELAY_RATE_LIMIT',
-    'ASSISTANT_LLM_UPSTREAM_TIMEOUT_MS',
-    'ASSISTANT_LLM_UPSTREAM_MAX_MS',
-    'ASSISTANT_LLM_MAX_CONCURRENT_STREAMS',
-    'ASSISTANT_SCOPE_MODE',
-    'ASSISTANT_SCOPE_EXTRA_TOPICS',
-    'ASSISTANT_SCOPE_MODEL',
-    'ASSISTANT_MAX_TOOL_CALLS',
-] as const;
-
-type AssistantEnvKey = (typeof ASSISTANT_ENV_KEYS)[number];
-type AssistantEnv = Partial<Record<AssistantEnvKey, string>>;
+export { ASSISTANT_ENV_KEYS } from '@/lib/infrastructure/config/assistant-env';
 
 const DEFAULT_RELAY_RATE_LIMIT = 30;
 const MAX_RELAY_RATE_LIMIT = 10_000;
@@ -217,25 +185,15 @@ function parseOperatorSink(env: AssistantEnv, hashUser: boolean): boolean {
     return false;
 }
 
-async function readAssistantEnv(envConfigGateway: EnvConfigGatewayOutputPort): Promise<AssistantEnv> {
-    const env: AssistantEnv = {};
-    for (const key of ASSISTANT_ENV_KEYS) {
-        const value = await envConfigGateway.get(key);
-        if (value !== undefined) env[key] = value;
-    }
-    return env;
-}
-
 /**
- * Reads the Rucio bot operator settings (ASSISTANT_* env) through the env config gateway.
+ * Reads the Rucio bot operator settings (ASSISTANT_* env) from the validated server configuration.
  * Parsing never throws: invalid values fall back to the defaults of DEFAULT_ASSISTANT_CONFIG.
  */
-@injectable()
 class AssistantConfigGateway implements AssistantConfigGatewayOutputPort {
-    constructor(@inject(GATEWAYS.ENV_CONFIG) private readonly envConfigGateway: EnvConfigGatewayOutputPort) {}
+    constructor(private readonly readEnv: ConfigReader<AssistantEnv>) {}
 
     async getAssistantConfig(): Promise<AssistantConfig> {
-        const env = await readAssistantEnv(this.envConfigGateway);
+        const env = this.readEnv();
         const operator = parseOperatorDefault(env);
         const prices = parsePrices(env.ASSISTANT_PRICES_JSON);
         const hashUser = parseBool(env.ASSISTANT_TELEMETRY_HASH_USER, DEFAULT_ASSISTANT_CONFIG.telemetry.hashUser);
@@ -268,7 +226,7 @@ class AssistantConfigGateway implements AssistantConfigGatewayOutputPort {
     }
 
     async getRelayConfig(): Promise<AssistantRelayConfig | undefined> {
-        const env = await readAssistantEnv(this.envConfigGateway);
+        const env = this.readEnv();
         const operator = parseOperatorDefault(env);
         if (!operator) return undefined;
         const apiKey = clean(env.ASSISTANT_DEFAULT_API_KEY);
@@ -286,13 +244,13 @@ class AssistantConfigGateway implements AssistantConfigGatewayOutputPort {
     }
 
     async getTelemetryUserSalt(): Promise<string | undefined> {
-        const env = await readAssistantEnv(this.envConfigGateway);
+        const env = this.readEnv();
         return parseUserSalt(env.ASSISTANT_TELEMETRY_USER_SALT);
     }
 
     /** Same checks as `telemetry.operatorSink`, so the relay and the browser always agree. */
     async getTelemetryRelayConfig(): Promise<AssistantTelemetryRelayConfig | undefined> {
-        const env = await readAssistantEnv(this.envConfigGateway);
+        const env = this.readEnv();
         const endpoint = parseHttpUrl(env.ASSISTANT_TELEMETRY_OTLP_ENDPOINT);
         if (endpoint === undefined) return undefined;
         const hashUser = parseBool(env.ASSISTANT_TELEMETRY_HASH_USER, DEFAULT_ASSISTANT_CONFIG.telemetry.hashUser);

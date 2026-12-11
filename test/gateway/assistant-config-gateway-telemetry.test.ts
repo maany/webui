@@ -1,10 +1,10 @@
 import AssistantConfigGateway, { ASSISTANT_ENV_KEYS, resetAssistantConfigWarnings } from '@/lib/infrastructure/gateway/assistant-config-gateway';
-import EnvConfigGateway from '@/lib/infrastructure/gateway/env-config-gateway';
+import { assistantEnv } from '@/lib/infrastructure/config/config-readers';
 
 const SALT = 'a-long-operator-salt-0123';
 const ENDPOINT = 'https://otel.example.org/v1/traces';
 
-const gateway = () => new AssistantConfigGateway(new EnvConfigGateway());
+const gateway = () => new AssistantConfigGateway(assistantEnv);
 
 const setEnv = (values: Record<string, string>) => {
     Object.entries(values).forEach(([key, value]) => {

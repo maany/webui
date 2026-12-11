@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import AssistantConfigGateway from '@/lib/infrastructure/gateway/assistant-config-gateway';
-import EnvConfigGateway from '@/lib/infrastructure/gateway/env-config-gateway';
+import { assistantEnv } from '@/lib/infrastructure/config/config-readers';
 
 const skillMd = (name: string) => `---\nname: ${name}\ndescription: ${name} for this deployment.\n---\nUse the local naming rules.\n`;
 
@@ -29,7 +29,7 @@ describe('AssistantConfigGateway operator skills', () => {
     });
 
     it('serves no operator skills when ASSISTANT_SKILLS_DIR is unset', async () => {
-        const config = await new AssistantConfigGateway(new EnvConfigGateway()).getAssistantConfig();
+        const config = await new AssistantConfigGateway(assistantEnv).getAssistantConfig();
         expect(config.operatorSkills).toEqual([]);
     });
 
@@ -41,7 +41,7 @@ describe('AssistantConfigGateway operator skills', () => {
         process.env.ASSISTANT_SKILLS_DIR = dir;
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-        const config = await new AssistantConfigGateway(new EnvConfigGateway()).getAssistantConfig();
+        const config = await new AssistantConfigGateway(assistantEnv).getAssistantConfig();
 
         expect(config.operatorSkills).toEqual([
             { name: 'atlas-naming', description: 'atlas-naming for this deployment.', body: 'Use the local naming rules.', source: 'operator' },

@@ -1,7 +1,7 @@
 import AssistantConfigGateway, { ASSISTANT_ENV_KEYS } from '@/lib/infrastructure/gateway/assistant-config-gateway';
-import EnvConfigGateway from '@/lib/infrastructure/gateway/env-config-gateway';
+import { assistantEnv } from '@/lib/infrastructure/config/config-readers';
 
-const gateway = () => new AssistantConfigGateway(new EnvConfigGateway());
+const gateway = () => new AssistantConfigGateway(assistantEnv);
 
 const setEnv = (values: Record<string, string>) => {
     Object.entries({ ASSISTANT_DEFAULT_BASE_URL: 'https://llm.example.org/v1', ASSISTANT_DEFAULT_MODEL: 'main-model', ...values }).forEach(

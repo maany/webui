@@ -1,7 +1,7 @@
 import AssistantConfigGateway, { ASSISTANT_ENV_KEYS, resetAssistantConfigWarnings } from '@/lib/infrastructure/gateway/assistant-config-gateway';
-import EnvConfigGateway from '@/lib/infrastructure/gateway/env-config-gateway';
+import { assistantEnv } from '@/lib/infrastructure/config/config-readers';
 
-const gateway = () => new AssistantConfigGateway(new EnvConfigGateway());
+const gateway = () => new AssistantConfigGateway(assistantEnv);
 
 describe('AssistantConfigGateway ASSISTANT_MAX_TOOL_CALLS', () => {
     afterEach(() => {

@@ -89,13 +89,87 @@ npm install
 
 ### Configuration
 
-Create a `.env.development.local` file from the template for local development. Key variables control Rucio server endpoints, authentication methods, feature toggles, and OIDC provider configuration.
+The WebUI is configured entirely through environment variables, read when the server starts. Nothing is baked in by `next build`, so one build (or container image) can be deployed anywhere by changing its environment and restarting it.
+
+For local development, copy `.env.development.local.template` to `.env.development.local` and adjust it. In production, set the variables in the process environment or in a `.env` file next to the app.
+
+All variables are validated with Zod in [`src/lib/infrastructure/config/env.server.ts`](src/lib/infrastructure/config/env.server.ts), which is the reference for names, defaults and rules. If the configuration is invalid, `next start` stops at boot and lists every problem. During `next build`, missing values are replaced by placeholders, so the app can be built without any deployment configuration.
+
+| Variable | Description | Default |
+|---|---|---|
+| `RUCIO_HOST` | URL of the Rucio server | required |
+| `RUCIO_AUTH_HOST` | URL of the Rucio authentication server | required |
+| `NEXTAUTH_SECRET` (or `AUTH_SECRET`) | Secret used to encrypt the session cookie, e.g. `openssl rand -base64 32` | required |
+| `NEXTAUTH_URL` | Public URL of the WebUI, used by Auth.js (an `https://` URL enables secure cookies) | |
+| `NEXT_PUBLIC_WEBUI_HOST` | Public URL of the WebUI. Handed to the browser at runtime | host of the request |
+| `PROJECT_URL` | Link to your community's website, shown in the header | |
+| `ENABLE_USERPASS_LOGIN` | Offer username/password login | `true` |
+| `X509_ENABLED` | Offer x509 certificate login | `true` |
+| `OIDC_ENABLED` | Offer OIDC login | `false` |
+| `OIDC_PROVIDERS` | Comma separated OIDC provider names, required when OIDC is enabled | |
+| `OIDC_EXPECTED_AUDIENCE_CLAIM` | Expected `aud` claim of OIDC tokens | `rucio` |
+| `MULTIVO_ENABLED` | Enable multi VO | `false` |
+| `VO_LIST` | Comma separated VO short names | `def` |
+| `VO_DEFAULT` | Short name of the default VO | `def` |
+| `NODE_TLS_REJECT_UNAUTHORIZED` | `1` requires `SERVER_CA_BUNDLE` or `NODE_EXTRA_CA_CERTS` to be set | |
+| `SERVER_CA_BUNDLE` / `NODE_EXTRA_CA_CERTS` | CA bundle that verifies the Rucio servers' certificates | |
+| `PARAMS_ENCODING_ENABLED` | Encode URL parameters sent to Rucio (DID names with `/` or `+`) | `false` |
+| `RULE_ACTIVITY` | Activity of rules created in the WebUI | `User Subscriptions` |
+| `LIST_DIDS_INITIAL_PATTERN` | Initial pattern on the DID list page, e.g. `scope:name` | |
+| `FEATURE_DDM_DASHBOARD` / `DDM_DASHBOARD_BASE_URL` | Links to a DDM Grafana dashboard; the URL is required when enabled | `false` |
+| `AMI_BASE_URL` | ATLAS AMI instance for tag links | `https://atlas-ami.cern.ch` |
+| `PANDA_BASE_URL` | BigPanDA monitor for task links | `https://bigpanda.cern.ch` |
+
+Booleans accept `true`/`false`, `1`/`0`, `yes`/`no` and `on`/`off`. Empty values count as unset.
+
+Each provider listed in `OIDC_PROVIDERS` is configured with `OIDC_PROVIDER_<NAME>_<FIELD>`. The required fields are `CLIENT_ID`, `CLIENT_SECRET`, `AUTHORIZATION_URL`, `TOKEN_URL` and `REDIRECT_URL`. The optional fields are `ISSUER`, `USERINFO_URL`, `REFRESH_TOKEN_URL`, `SCOPES`, `ICON_URL` and `LOGOUT_URL`.
+
+When multi VO is enabled, each VO in `VO_LIST` is configured with `VO_<NAME>_<FIELD>`. `NAME` is required. `LOGO` (or `LOGO_URL`), `OIDC_ENABLED` and `OIDC_PROVIDERS` are optional.
+
+Client components never read `process.env`. Browser-safe values are declared in [`env.client.ts`](src/lib/infrastructure/config/env.client.ts), read on the server per request and provided through `RuntimeConfigProvider`. Use `useRuntimeConfig()` to read them.
 
 #### Feature Flags
 
-Deployments can enable or disable whole pages, in-page sections, and their API routes with `FEATURE_*` environment variables (or `RUCIO_WEBUI_FEATURE_*` via the env-generator). Unset flags default to enabled for core features, so existing deployments are unaffected. Flags are hierarchical (disabling `FEATURE_RULES` also disables `FEATURE_RULES_CREATE` and `FEATURE_RULES_APPROVE`), and disabled pages/routes return 404 rather than 403 so they appear nonexistent.
+Deployments can enable or disable whole pages, in-page sections, and their API routes with `FEATURE_*` environment variables. Unset flags default to enabled for core features, so existing deployments are unaffected. Flags are hierarchical (disabling `FEATURE_RULES` also disables `FEATURE_RULES_CREATE` and `FEATURE_RULES_APPROVE`), and disabled pages/routes return 404 rather than 403 so they appear nonexistent.
 
-Available flags: `FEATURE_RULES`, `FEATURE_RULES_CREATE`, `FEATURE_RULES_APPROVE`, `FEATURE_SUBSCRIPTIONS`, `FEATURE_RSES`, `FEATURE_ACCOUNTS`, `FEATURE_ACCOUNTS_MANAGE`, `FEATURE_ACCOUNTS_MANAGE_CORE`, `FEATURE_ACCOUNTS_MANAGE_IDENTITIES`, `FEATURE_ACCOUNTS_MANAGE_ATTRIBUTES`, `FEATURE_ACCOUNTS_MANAGE_QUOTAS`, `FEATURE_DIDS_METADATA`, `FEATURE_DIDS_MUTATE`. See the [env-generator README](tools/env-generator/README.md) for the full table.
+Available flags: `FEATURE_RULES`, `FEATURE_RULES_CREATE`, `FEATURE_RULES_APPROVE`, `FEATURE_SUBSCRIPTIONS`, `FEATURE_RSES`, `FEATURE_ACCOUNTS`, `FEATURE_ACCOUNTS_MANAGE`, `FEATURE_ACCOUNTS_MANAGE_CORE`, `FEATURE_ACCOUNTS_MANAGE_IDENTITIES`, `FEATURE_ACCOUNTS_MANAGE_ATTRIBUTES`, `FEATURE_ACCOUNTS_MANAGE_QUOTAS`, `FEATURE_DIDS_METADATA`, `FEATURE_DIDS_MUTATE`, `FEATURE_REQUESTS` (default `true`), the ATLAS specific `FEATURE_DIDS_AMI_TAGS` and `FEATURE_DIDS_PANDA_TASK`, and the Rucio bot flags `FEATURE_ASSISTANT`, `FEATURE_ASSISTANT_WRITE` and `FEATURE_ASSISTANT_BAD_REPLICAS` (default `false`). `FEATURE_ACCOUNTS_MANAGE=false` gives read-only account pages whatever the `FEATURE_ACCOUNTS_MANAGE_*` flags say. The server warns at startup when a flag is set to true while one of its parents is false, since that flag then has no effect. The registry lives in [`src/lib/core/entity/feature-config.ts`](src/lib/core/entity/feature-config.ts).
+
+#### Rucio bot
+
+Rucio bot is the in-app AI assistant, enabled with `FEATURE_ASSISTANT`. `FEATURE_ASSISTANT_WRITE` lets it offer write tools, always behind the approval policy, and `FEATURE_ASSISTANT_BAD_REPLICAS` adds the declare bad replicas tool. `FEATURE_REQUESTS` enables the transfer request listing it uses; Rucio only lets admin accounts list requests by default.
+
+The `ASSISTANT_*` variables are only read when `FEATURE_ASSISTANT` is true. Invalid values fall back to the default.
+
+| Variable | Description | Default |
+|---|---|---|
+| `ASSISTANT_WRITE_POLICY_CAP` | Most permissive policy users may choose for write tools: `deny`, `ask` or `allow` | `ask` |
+| `ASSISTANT_HIGH_RISK_POLICY_CAP` | Cap for high-risk tools: `deny` or `ask` (`allow` is not accepted) | `ask` |
+| `ASSISTANT_ALLOW_BYOK` | Whether users may add their own providers and keys | `true` |
+| `ASSISTANT_ALLOWED_PROVIDER_KINDS` | Comma separated provider kinds users may add: `anthropic`, `openai`, `openai-compatible`, `ollama` | all |
+| `ASSISTANT_DEFAULT_PROVIDER_KIND` | API shape of the operator default model: `openai-compatible` or `anthropic` | `openai-compatible` |
+| `ASSISTANT_DEFAULT_BASE_URL` | Upstream of the relay. `openai-compatible`: up to `/v1` (the relay adds `/chat/completions`); `anthropic`: `https://api.anthropic.com` (the relay adds `/v1/messages`) | |
+| `ASSISTANT_DEFAULT_API_KEY` | Key for the operator default model. Stays on the server | |
+| `ASSISTANT_DEFAULT_MODEL` | Model id; with `ASSISTANT_DEFAULT_BASE_URL` it enables the operator default | |
+| `ASSISTANT_DEFAULT_MODEL_LABEL` | Name shown to users | the model id |
+| `ASSISTANT_DEFAULT_CONTEXT_WINDOW` | Context window in tokens, for models the WebUI does not know | |
+| `ASSISTANT_SKILLS_DIR` | Directory of operator `SKILL.md` bundles | |
+| `ASSISTANT_TELEMETRY_OTLP_ENDPOINT` | Operator OTLP traces endpoint. Users opt in per browser before their traces are sent here | |
+| `ASSISTANT_TELEMETRY_OTLP_HEADERS` | Headers for the operator sink (secret) | |
+| `ASSISTANT_TELEMETRY_ALLOW_USER_SINKS` | Whether users may export traces themselves | `true` |
+| `ASSISTANT_TELEMETRY_CONTENT_CAP` | Most detailed trace content: `metadata` or `full` | `metadata` |
+| `ASSISTANT_TELEMETRY_HASH_USER` | Hash account@vo in operator traces. Needs `ASSISTANT_TELEMETRY_USER_SALT`, otherwise operator trace export is off | `false` |
+| `ASSISTANT_TELEMETRY_USER_SALT` | Secret salt for hashing account@vo, at least 16 characters. Stays on the server | |
+| `ASSISTANT_PRICES_JSON` | Price overrides per model id, USD per million tokens, e.g. `{"gpt-oss-120b":{"inputPerMTok":0.1,"outputPerMTok":0.5}}` | |
+| `ASSISTANT_RELAY_RATE_LIMIT` | Relay requests per minute per session (1 to 10000) | `30` |
+| `ASSISTANT_LLM_UPSTREAM_TIMEOUT_MS` | Time the relay waits for response headers and between body chunks | `120000` |
+| `ASSISTANT_LLM_UPSTREAM_MAX_MS` | Total deadline for one relayed request, headers plus body | `600000` |
+| `ASSISTANT_LLM_MAX_CONCURRENT_STREAMS` | Relayed requests one account may have in flight at once, more answer 429 | `3` |
+| `ASSISTANT_MAX_TOOL_CALLS` | Tool calls Rucio bot may make in one turn, parallel calls included (1 to 200) | `20` |
+| `ASSISTANT_SCOPE_MODE` | Topic check of new turns in the relay: `off`, `warn` or `block` | `warn` |
+| `ASSISTANT_SCOPE_EXTRA_TOPICS` | Comma separated topics allowed besides Rucio | |
+| `ASSISTANT_SCOPE_MODEL` | Model for the topic check; a small non-reasoning model works best | `ASSISTANT_DEFAULT_MODEL` |
+
+LiteLLM users: pin the LiteLLM version or container image digest (the PyPI package was compromised in March 2026).
 
 To ensure `git blame` accurately reflects contributions, run:
 

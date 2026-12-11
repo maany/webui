@@ -1,11 +1,11 @@
 import AssistantConfigGateway, { ASSISTANT_ENV_KEYS, resetAssistantConfigWarnings } from '@/lib/infrastructure/gateway/assistant-config-gateway';
-import EnvConfigGateway from '@/lib/infrastructure/gateway/env-config-gateway';
+import { assistantEnv } from '@/lib/infrastructure/config/config-readers';
 import type AssistantConfigGatewayOutputPort from '@/lib/core/port/secondary/assistant-config-gateway-output-port';
 import { DEFAULT_ASSISTANT_CONFIG } from '@/lib/core/entity/assistant/assistant-config';
 import appContainer from '@/lib/infrastructure/ioc/container-config';
 import GATEWAYS from '@/lib/infrastructure/ioc/ioc-symbols-gateway';
 
-const gateway = () => new AssistantConfigGateway(new EnvConfigGateway());
+const gateway = () => new AssistantConfigGateway(assistantEnv);
 
 const setEnv = (values: Record<string, string>) => {
     Object.entries(values).forEach(([key, value]) => {
@@ -198,7 +198,7 @@ describe('AssistantConfigGateway', () => {
         setEnv({ ASSISTANT_TELEMETRY_OTLP_ENDPOINT: 'https://otel.example.org/v1/traces', ASSISTANT_TELEMETRY_HASH_USER: 'true' });
         await gateway().getAssistantConfig();
         await gateway().getAssistantConfig();
-        await new AssistantConfigGateway(new EnvConfigGateway()).getAssistantConfig();
+        await new AssistantConfigGateway(assistantEnv).getAssistantConfig();
         expect(warn).toHaveBeenCalledTimes(1);
     });
 
