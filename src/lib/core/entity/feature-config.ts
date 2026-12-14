@@ -33,10 +33,18 @@ export const FEATURE_REGISTRY = {
     'accounts.manage.quotas': { default: true, parent: 'accounts.manage', pages: [] },
     'dids.metadata': { default: true, pages: [] },
     'dids.mutate': { default: true, pages: [] },
+    // Transfer request listing (/api/feature/list-requests). Rucio's default policy only lets admins list requests.
+    requests: { default: true, pages: [] },
     // ATLAS-only: AMI tag chips on DID views + /api/feature/get-ami-tag-info
     'dids.ami_tags': { default: false, pages: [] },
     // ATLAS-only: PanDA task link on DID views + /api/feature/get-panda-task-link
     'dids.panda_task': { default: false, pages: [] },
+    // Rucio bot: assistant panel, /assistant/settings, /api/feature/get-assistant-config and /api/assistant/*
+    assistant: { default: false, pages: ['/assistant/settings'] },
+    // Rucio bot write tools (always behind the approval policy; wired in phase 4)
+    'assistant.write': { default: false, parent: 'assistant', pages: [] },
+    // Rucio bot declare_bad_replicas tool (high risk; wired in phase 4)
+    'assistant.bad_replicas': { default: false, parent: 'assistant.write', pages: [] },
 } as const satisfies Record<string, FeatureDefinition>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;
@@ -61,6 +69,36 @@ export function resolveFeatureEnabled(key: FeatureKey, rawEnv: Partial<Record<Fe
         return resolveFeatureEnabled(def.parent as FeatureKey, rawEnv);
     }
     return true;
+}
+
+/** A key's own value, ignoring its ancestors: the registry default when unset. */
+function ownFeatureValue(key: FeatureKey, rawEnv: Partial<Record<FeatureKey, string | undefined>>): boolean {
+    const raw = rawEnv[key];
+    return raw === undefined ? FEATURE_REGISTRY[key].default : parseBoolEnv(raw);
+}
+
+/**
+ * Flags explicitly set to true that have no effect because an ancestor is turned off,
+ * e.g. FEATURE_ACCOUNTS_MANAGE_QUOTAS=true with FEATURE_ACCOUNTS_MANAGE=false.
+ * Each is reported with its closest disabled ancestor. Flags left unset are not reported.
+ */
+export function findShadowedFeatureFlags(
+    rawEnv: Partial<Record<FeatureKey, string | undefined>>,
+): { key: FeatureKey; disabledAncestor: FeatureKey }[] {
+    const shadowed: { key: FeatureKey; disabledAncestor: FeatureKey }[] = [];
+    (Object.keys(FEATURE_REGISTRY) as FeatureKey[]).forEach(key => {
+        const raw = rawEnv[key];
+        if (raw === undefined || !parseBoolEnv(raw)) return;
+        let parent = (FEATURE_REGISTRY[key] as FeatureDefinition).parent as FeatureKey | undefined;
+        while (parent) {
+            if (!ownFeatureValue(parent, rawEnv)) {
+                shadowed.push({ key, disabledAncestor: parent });
+                return;
+            }
+            parent = (FEATURE_REGISTRY[parent] as FeatureDefinition).parent as FeatureKey | undefined;
+        }
+    });
+    return shadowed;
 }
 
 /** Resolve every registry key into a flat map. */
