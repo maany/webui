@@ -52,10 +52,10 @@ export const rseToolSpecs: ToolSpec<ToolArgs>[] = [
     defineReadTool({
         route: 'get-rse-usage',
         domain: 'rses',
-        output: 'object',
+        output: 'rows',
         flags: ['rses'],
         description:
-            'Get the storage usage of one RSE (`rse`) per source (for example rucio, storage, expired): used and total bytes, file count and update time.',
+            'Get the storage usage of one RSE (`rse`), one row per source (for example rucio, storage, expired). Rows: rse, source, used, free, total (bytes, free and total can be null), files, updated_at. Compare sources to tell a full disk from stale accounting.',
         describeCall: args => `Get usage of ${rseOf(args)}`,
     }),
 ];
