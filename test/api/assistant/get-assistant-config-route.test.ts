@@ -69,6 +69,16 @@ describe('GET /api/feature/get-assistant-config', () => {
         expect((await GET(req())).status).toBe(200);
     });
 
+    it('passes deny caps for writes and high-risk tools to the browser', async () => {
+        process.env.FEATURE_ASSISTANT = 'true';
+        process.env.ASSISTANT_WRITE_POLICY_CAP = 'deny';
+        process.env.ASSISTANT_HIGH_RISK_POLICY_CAP = 'deny';
+        signIn();
+        const res = await GET(req());
+        expect(res.status).toBe(200);
+        await expect(res.json()).resolves.toMatchObject({ writePolicyCap: 'deny', highRiskPolicyCap: 'deny' });
+    });
+
     it('returns 401 without a session', async () => {
         process.env.FEATURE_ASSISTANT = 'true';
         expect((await GET(req())).status).toBe(401);

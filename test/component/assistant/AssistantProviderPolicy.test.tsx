@@ -39,6 +39,8 @@ import { getAssistantDataHandleStore } from '@/lib/infrastructure/assistant/duck
 import type { AgentRunner, AgentRunnerDeps, RunnerUpdate } from '@/lib/infrastructure/assistant/tanstack-agent-runner';
 import { FEATURE_REGISTRY, type FeatureFlagMap, type FeatureKey } from '@/lib/core/entity/feature-config';
 import { makeNoopHandles } from 'test/fixtures/assistant-fixtures';
+import { getDefaultAssistantSettings, saveAssistantSettings } from '@/lib/infrastructure/assistant/settings-storage';
+import { WRITE_TOOLS } from '@/lib/infrastructure/assistant/tools/write-tools';
 
 const flagsWith = (overrides: Partial<Record<FeatureKey, boolean>> = {}): FeatureFlagMap => {
     const map = {} as FeatureFlagMap;
@@ -132,6 +134,39 @@ describe('AssistantProvider live policy for writes', () => {
         const { policyFor } = await startTurn(flagsWith());
         expect(policyFor('create_rule')).toBe('ask');
         expect(policyFor('list_rules')).toBe('allow');
+    });
+
+    describe('with the operator caps at deny (ASSISTANT_WRITE_POLICY_CAP and ASSISTANT_HIGH_RISK_POLICY_CAP)', () => {
+        const writeTools = WRITE_TOOLS.filter(tool => tool.spec.risk === 'write').map(tool => tool.spec.name);
+        const highRiskTools = WRITE_TOOLS.filter(tool => tool.spec.risk === 'high').map(tool => tool.spec.name);
+
+        // The user saved allow for every write and high-risk tool, the loosest choice they can make.
+        const saveAllowForEveryWrite = () =>
+            saveAssistantSettings({
+                ...getDefaultAssistantSettings(),
+                toolPolicies: Object.fromEntries(WRITE_TOOLS.map(tool => [tool.spec.name, 'allow'])),
+            });
+
+        it('covers write and high-risk tools', () => {
+            expect(writeTools.length).toBeGreaterThan(0);
+            expect(highRiskTools.length).toBeGreaterThan(0);
+        });
+
+        it('offers the tools under looser caps, so a deny below comes from the caps', async () => {
+            saveAllowForEveryWrite();
+            mockState.config = { ...DEFAULT_ASSISTANT_CONFIG, writePolicyCap: 'allow', highRiskPolicyCap: 'ask' };
+            const { policyFor } = await startTurn(flagsWith());
+            writeTools.forEach(name => expect({ name, policy: policyFor(name) }).toEqual({ name, policy: 'allow' }));
+            highRiskTools.forEach(name => expect({ name, policy: policyFor(name) }).toEqual({ name, policy: 'ask' }));
+        });
+
+        it('denies every write and high-risk tool, even after the user saved allow, and leaves reads alone', async () => {
+            saveAllowForEveryWrite();
+            mockState.config = { ...DEFAULT_ASSISTANT_CONFIG, writePolicyCap: 'deny', highRiskPolicyCap: 'deny' };
+            const { policyFor } = await startTurn(flagsWith());
+            [...writeTools, ...highRiskTools].forEach(name => expect({ name, policy: policyFor(name) }).toEqual({ name, policy: 'deny' }));
+            expect(policyFor('list_rules')).toBe('allow');
+        });
     });
 
     it('denies write tools when assistant.write is off', async () => {
