@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AssistantRelayConfig } from '@/lib/core/port/secondary/assistant-config-gateway-output-port';
-import { CONNECTION_TEST_PROMPT } from './provider-kinds';
+import { CONNECTION_TEST_PROMPT, isOpenAIPlatformURL } from './provider-kinds';
 import { buildUpstreamHeaders, buildUpstreamUrl } from './relay-upstream';
 import { COMPACTION_SYSTEM_PROMPT } from './system-prompt';
 
@@ -104,10 +104,19 @@ function wrapUserText(text: string): string {
 }
 
 /** The non-streaming classifier request body for the operator provider kind. */
-export function buildClassifierBody(kind: Kind, scope: AssistantRelayConfig['scope'], text: string): unknown {
+export function buildClassifierBody(kind: Kind, scope: AssistantRelayConfig['scope'], text: string, baseURL?: string): unknown {
     const system = buildClassifierSystemPrompt(scope.extraTopics);
     const user = { role: 'user', content: wrapUserText(text) };
     if (kind === 'anthropic') return { model: scope.model, system, messages: [user], max_tokens: CLASSIFIER_MAX_TOKENS, temperature: 0 };
+    // The OpenAI platform rejects max_tokens and a non-default temperature on its reasoning models.
+    if (isOpenAIPlatformURL(baseURL)) {
+        return {
+            model: scope.model,
+            messages: [{ role: 'system', content: system }, user],
+            max_completion_tokens: CLASSIFIER_MAX_TOKENS,
+            stream: false,
+        };
+    }
     return {
         model: scope.model,
         messages: [{ role: 'system', content: system }, user],
@@ -228,7 +237,7 @@ export async function checkTurnScope(
         const response = await fetch(url, {
             method: 'POST',
             headers: buildUpstreamHeaders(relay, 'application/json', true),
-            body: JSON.stringify(buildClassifierBody(relay.kind, relay.scope, text)),
+            body: JSON.stringify(buildClassifierBody(relay.kind, relay.scope, text, relay.baseURL)),
             signal: controller.signal,
             redirect: 'manual',
             cache: 'no-store',

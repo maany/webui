@@ -111,6 +111,26 @@ describe('relay topic check', () => {
         jest.restoreAllMocks();
     });
 
+    describe('OpenAI platform upstream', () => {
+        it('asks the classifier with max_completion_tokens and no temperature', async () => {
+            process.env.ASSISTANT_DEFAULT_BASE_URL = 'https://api.openai.com/v1';
+            process.env.ASSISTANT_SCOPE_MODE = 'warn';
+            await sendOpenai('how do I list my rules?');
+            const [[, init]] = classifierCalls();
+            const body = JSON.parse(String(init.body));
+            expect(body.max_completion_tokens).toBeGreaterThan(0);
+            expect(body).not.toHaveProperty('max_tokens');
+            expect(body).not.toHaveProperty('temperature');
+        });
+
+        it('keeps max_tokens and temperature 0 for other OpenAI-compatible servers', async () => {
+            process.env.ASSISTANT_SCOPE_MODE = 'warn';
+            await sendOpenai('how do I list my rules?');
+            const [[, init]] = classifierCalls();
+            expect(JSON.parse(String(init.body))).toMatchObject({ max_tokens: expect.any(Number), temperature: 0 });
+        });
+    });
+
     describe('modes', () => {
         it('off: forwards without a classifier call', async () => {
             process.env.ASSISTANT_SCOPE_MODE = 'off';

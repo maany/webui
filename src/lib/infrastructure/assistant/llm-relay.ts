@@ -9,7 +9,8 @@ import type { AssistantRelayConfig } from '@/lib/core/port/secondary/assistant-c
 import { getSessionUser } from '@/lib/infrastructure/auth/nextauth-session-utils';
 import { isAssistantAllowedFor } from './assistant-access';
 import { relayRateLimiter, relayStreamLimiter } from './relay-rate-limiter';
-import { buildUpstreamHeaders, buildUpstreamUrl } from './relay-upstream';
+import { buildUpstreamHeaders, buildUpstreamUrl, withMaxCompletionTokens } from './relay-upstream';
+import { isOpenAIPlatformURL } from './provider-kinds';
 import { CHAT_PATHS, checkTurnScope, extractNewUserTurnText } from './relay-scope';
 import { ASSISTANT_SCOPE_HEADER, ASSISTANT_SCOPE_OFF_TOPIC, OFF_TOPIC_ERROR, OFF_TOPIC_MESSAGE } from './runner-errors';
 import { parseContentLength, readCappedBody } from './read-capped-body';
@@ -146,6 +147,9 @@ export async function relayLlmRequest(request: NextRequest, path: string[]): Pro
         }
         if (!bytes) return reply(413, 'payload_too_large');
         body = new TextDecoder().decode(bytes);
+        if (relay.kind === 'openai-compatible' && subpath === CHAT_PATHS[relay.kind] && isOpenAIPlatformURL(relay.baseURL)) {
+            body = withMaxCompletionTokens(body);
+        }
     }
 
     // Topic check of new user turns. After the body read and the rate limit hit, before the stream slot is taken.

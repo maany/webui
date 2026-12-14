@@ -206,6 +206,29 @@ describe('/api/assistant/llm/[...path]', () => {
         expect(sentHeaders().get('content-type')).toBe('application/json');
     });
 
+    it('renames max_tokens to max_completion_tokens for the OpenAI platform, which rejects max_tokens', async () => {
+        process.env.ASSISTANT_DEFAULT_BASE_URL = 'https://api.openai.com/v1';
+        const res = await POST(post(COMPLETIONS_URL, { ...BODY, max_tokens: 64 }), ctx('chat', 'completions'));
+        expect(res.status).toBe(200);
+        const sentBody = JSON.parse(String(lastCall()[1].body));
+        expect(sentBody).toMatchObject({ model: 'gpt-oss-120b', max_completion_tokens: 64 });
+        expect(sentBody).not.toHaveProperty('max_tokens');
+    });
+
+    it('keeps an explicit max_completion_tokens and drops max_tokens for the OpenAI platform', async () => {
+        process.env.ASSISTANT_DEFAULT_BASE_URL = 'https://api.openai.com/v1';
+        await POST(post(COMPLETIONS_URL, { ...BODY, max_tokens: 64, max_completion_tokens: 32 }), ctx('chat', 'completions'));
+        const sentBody = JSON.parse(String(lastCall()[1].body));
+        expect(sentBody.max_completion_tokens).toBe(32);
+        expect(sentBody).not.toHaveProperty('max_tokens');
+    });
+
+    it('forwards max_tokens unchanged to other OpenAI-compatible servers', async () => {
+        const body = { ...BODY, max_tokens: 64 };
+        await POST(post(COMPLETIONS_URL, body), ctx('chat', 'completions'));
+        expect(lastCall()[1].body).toBe(JSON.stringify(body));
+    });
+
     it('strips client credentials, cookies and SDK headers', async () => {
         await POST(
             post(COMPLETIONS_URL, BODY, {

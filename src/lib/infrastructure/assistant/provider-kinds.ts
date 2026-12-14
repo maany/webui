@@ -44,3 +44,13 @@ export const ANTHROPIC_API_VERSION = '2023-06-01';
 
 /** User prompt of the settings "Test connection" request; the relay does not topic-check it. */
 export const CONNECTION_TEST_PROMPT = 'Reply with OK.';
+
+/** The OpenAI platform API (api.openai.com) rejects max_tokens on current models and expects max_completion_tokens. */
+export function isOpenAIPlatformURL(baseURL: string | undefined): boolean {
+    if (!baseURL) return false;
+    try {
+        return new URL(baseURL).hostname.toLowerCase() === 'api.openai.com';
+    } catch {
+        return false;
+    }
+}

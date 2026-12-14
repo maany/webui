@@ -1,5 +1,5 @@
 import type { ResolvedProvider } from '@/lib/core/entity/assistant/provider-config';
-import { ANTHROPIC_API_VERSION, CONNECTION_TEST_PROMPT, DEFAULT_BASE_URLS } from './provider-kinds';
+import { ANTHROPIC_API_VERSION, CONNECTION_TEST_PROMPT, DEFAULT_BASE_URLS, isOpenAIPlatformURL } from './provider-kinds';
 
 export type ConnectionErrorCode = 'cors' | 'lna' | 'mixed-content' | 'auth' | 'no-tools' | 'model-not-found' | 'network' | 'unknown';
 
@@ -51,7 +51,7 @@ export function buildTestRequest(resolved: ResolvedProvider): { url: string; ini
 
     if (direct && resolved.apiKey) headers.authorization = `Bearer ${resolved.apiKey}`;
     const url = resolved.kind === 'ollama' && !root.endsWith('/v1') ? `${root}/v1/chat/completions` : `${root}/chat/completions`;
-    const limit = resolved.kind === 'openai' ? { max_completion_tokens: MAX_TOKENS } : { max_tokens: MAX_TOKENS };
+    const limit = resolved.kind === 'openai' || isOpenAIPlatformURL(base) ? { max_completion_tokens: MAX_TOKENS } : { max_tokens: MAX_TOKENS };
     const body = {
         model: resolved.model,
         messages: [{ role: 'user', content: CONNECTION_TEST_PROMPT }],

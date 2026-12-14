@@ -90,6 +90,18 @@ describe('buildTestRequest', () => {
         expect(claude.init.headers).toEqual({ 'content-type': 'application/json', 'anthropic-version': '2023-06-01' });
     });
 
+    it('uses max_completion_tokens for an OpenAI-compatible provider on the OpenAI platform', () => {
+        const body = JSON.parse(String(buildTestRequest({ ...litellm, baseURL: 'https://api.openai.com/v1' })!.init.body));
+        expect(body.max_completion_tokens).toBe(64);
+        expect(body).not.toHaveProperty('max_tokens');
+    });
+
+    it('keeps max_tokens for other OpenAI-compatible servers', () => {
+        const body = JSON.parse(String(buildTestRequest(litellm)!.init.body));
+        expect(body.max_tokens).toBe(64);
+        expect(body).not.toHaveProperty('max_completion_tokens');
+    });
+
     it('has no request for an OpenAI-compatible provider without a base URL', () => {
         expect(buildTestRequest({ ...litellm, baseURL: undefined })).toBeUndefined();
     });

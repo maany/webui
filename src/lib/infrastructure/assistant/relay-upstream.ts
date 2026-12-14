@@ -2,6 +2,24 @@ import type { AssistantRelayConfig } from '@/lib/core/port/secondary/assistant-c
 import { ANTHROPIC_API_VERSION } from './provider-kinds';
 
 /**
+ * For the OpenAI platform, which rejects max_tokens on current models: sends the limit as max_completion_tokens
+ * (an explicit max_completion_tokens wins). A body that is not a JSON object passes unchanged.
+ */
+export function withMaxCompletionTokens(body: string): string {
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(body);
+    } catch {
+        return body;
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) || !Object.prototype.hasOwnProperty.call(parsed, 'max_tokens')) {
+        return body;
+    }
+    const { max_tokens: maxTokens, ...rest } = parsed as Record<string, unknown>;
+    return JSON.stringify(Object.prototype.hasOwnProperty.call(rest, 'max_completion_tokens') ? rest : { ...rest, max_completion_tokens: maxTokens });
+}
+
+/**
  * Operator base URL + allow-listed subpath. Query string and hash of the base URL are dropped and
  * trailing slashes of its path are normalised; the subpath never comes from the request.
  */
