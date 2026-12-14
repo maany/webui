@@ -16,8 +16,8 @@ export const TELEMETRY_TRACE_NAME = 'Rucio bot turn';
 export const TELEMETRY_CONTENT_MAX_CHARS = 8000;
 export const TELEMETRY_ATTRIBUTE_VALUE_LIMIT = 16384;
 export const TELEMETRY_EXPORT_TIMEOUT_MS = 10000;
-export const USER_SINK_EXPORT_DELAY_MS = 5000;
-export const OPERATOR_SINK_EXPORT_DELAY_MS = 10000;
+export const USER_SINK_EXPORT_DELAY_MS = 2000;
+export const OPERATOR_SINK_EXPORT_DELAY_MS = 2000;
 export const TELEMETRY_MAX_EXPORT_BATCH = 64;
 
 /**
@@ -531,6 +531,14 @@ export function startAssistantTelemetry(options: StartAssistantTelemetryOptions)
                 mapper.handle(event);
             } catch {
                 // Telemetry must never break a chat turn.
+            }
+            // The root span ends last: send it now instead of after the batch delay, when the user may have left the page.
+            if (event.type === 'turn-finished') {
+                try {
+                    provider.forceFlush().catch(() => undefined);
+                } catch {
+                    // Telemetry must never break a chat turn.
+                }
             }
         },
         endAll() {

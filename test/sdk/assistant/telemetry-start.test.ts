@@ -1,5 +1,5 @@
-import { InMemorySpanExporter, type ReadableSpan, type SpanExporter } from '@opentelemetry/sdk-trace';
-import { startAssistantTelemetry } from '@/lib/infrastructure/assistant/telemetry';
+import { InMemorySpanExporter, TracerProvider, type ReadableSpan, type SpanExporter } from '@opentelemetry/sdk-trace';
+import { OPERATOR_SINK_EXPORT_DELAY_MS, USER_SINK_EXPORT_DELAY_MS, startAssistantTelemetry } from '@/lib/infrastructure/assistant/telemetry';
 import type { AssistantEvent } from '@/lib/core/entity/assistant/events';
 
 /** Keeps exported span names after shutdown (InMemorySpanExporter clears itself on shutdown). */
@@ -40,6 +40,30 @@ const events: AssistantEvent[] = [
 ];
 
 describe('startAssistantTelemetry', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('flushes the sinks as soon as a turn finishes, so its root span never waits for the batch timer', async () => {
+        const flush = jest.spyOn(TracerProvider.prototype, 'forceFlush');
+        const telemetry = startAssistantTelemetry({
+            contentLevel: () => 'full',
+            identity: { userId: () => 'root@def' },
+            secrets: () => [],
+            exporters: [new RecordingExporter()],
+        });
+        events.slice(0, 3).forEach(event => telemetry.handle(event));
+        expect(flush).not.toHaveBeenCalled();
+        telemetry.handle(events[3]);
+        expect(flush).toHaveBeenCalledTimes(1);
+        await telemetry.shutdown();
+    });
+
+    it('batches spans for at most two seconds', () => {
+        expect(OPERATOR_SINK_EXPORT_DELAY_MS).toBeLessThanOrEqual(2000);
+        expect(USER_SINK_EXPORT_DELAY_MS).toBeLessThanOrEqual(2000);
+    });
+
     it('scrubs every span before export, including runtime secrets', async () => {
         const exporter = new InMemorySpanExporter();
         const telemetry = startAssistantTelemetry({

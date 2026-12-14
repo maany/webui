@@ -13,9 +13,10 @@ import type { StartAssistantTelemetryOptions } from '@/lib/infrastructure/assist
 const handle = jest.fn();
 const shutdown = jest.fn(async () => undefined);
 const endAll = jest.fn();
+const forceFlush = jest.fn(async () => undefined);
 const startAssistantTelemetry = jest.fn((options: StartAssistantTelemetryOptions) => {
     void options;
-    return { handle, shutdown, endAll, forceFlush: jest.fn(async () => undefined) };
+    return { handle, shutdown, endAll, forceFlush };
 });
 
 jest.mock('@/lib/infrastructure/assistant/telemetry', () => ({
@@ -111,6 +112,27 @@ describe('useAssistantTelemetry', () => {
         );
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(startAssistantTelemetry).not.toHaveBeenCalled();
+    });
+
+    it('flushes when the page is hidden or unloaded, so the last spans of a turn are not lost', async () => {
+        const visibility = jest.spyOn(document, 'visibilityState', 'get');
+        renderHook(() => useAssistantTelemetry({ config: telemetryConfig(), settings: settingsWith(), accountKey: 'root@def' }));
+        await waitFor(() => expect(startAssistantTelemetry).toHaveBeenCalledTimes(1));
+        visibility.mockReturnValue('visible');
+        act(() => {
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        expect(forceFlush).not.toHaveBeenCalled();
+        visibility.mockReturnValue('hidden');
+        act(() => {
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        expect(forceFlush).toHaveBeenCalledTimes(1);
+        act(() => {
+            window.dispatchEvent(new Event('pagehide'));
+        });
+        expect(forceFlush).toHaveBeenCalledTimes(2);
+        visibility.mockRestore();
     });
 
     it('adds the operator relay after the user opts in, even without a user sink', async () => {

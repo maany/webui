@@ -113,6 +113,22 @@ export function useAssistantTelemetry({ config, settings, accountKey }: UseAssis
         };
     }, [targetsKey]);
 
+    // Leaving or hiding the page: send what is still batched, the last spans of a turn would otherwise be lost.
+    useEffect(() => {
+        const flush = () => {
+            telemetryRef.current?.forceFlush().catch(() => undefined);
+        };
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'hidden') flush();
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('pagehide', flush);
+        return () => {
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('pagehide', flush);
+        };
+    }, []);
+
     // Account switch: spans and queued events of the previous account must not be stamped with, or sent
     // under, the new one. Open spans end now (each keeps the account it started under) and the queue is dropped.
     const previousAccountRef = useRef<string | undefined>(accountKey);
