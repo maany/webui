@@ -12,6 +12,41 @@ const compat = new FlatCompat({
   baseDirectory: __dirname,
 });
 
+// sdk-ai boundary (src/lib/sdk-ai/README.md). Warn for now; the refactor switches it to error once nothing breaks it.
+const SDK_AI_BOUNDARY_LEVEL = 'warn';
+const sdkAiAppImports = {
+  group: [
+    '@/lib/core',
+    '@/lib/core/*',
+    '@/lib/infrastructure',
+    '@/lib/infrastructure/*',
+    '@/lib/sdk',
+    '@/lib/sdk/*',
+    '@/component-library',
+    '@/component-library/*',
+    '@/app',
+    '@/app/*',
+  ],
+  message: 'sdk-ai must not depend on the app. Inject what it needs through AssistantIdentity or a port.',
+};
+const sdkAiRelativeAppImports = {
+  regex: '^(\\.\\./)+(lib/)?(core|infrastructure|sdk|component-library|app)(/|$)',
+  message: sdkAiAppImports.message,
+};
+const sdkAiFrameworkImports = {
+  group: ['next', 'next/*', 'react', 'react/*', 'react-dom', 'react-dom/*', 'server-only'],
+  message: 'sdk-ai is framework-free. Keep React and Next.js code in the app.',
+};
+const sdkAiServerImports = {
+  regex: '^(@/lib/sdk-ai/|\\./|(\\.\\./)+)server(/|$)',
+  message: 'sdk-ai/server is Node-only: import it only from src/app/api or src/lib/infrastructure.',
+};
+const sdkAiBrowserImports = {
+  regex: '^(@/lib/sdk-ai/|\\./|(\\.\\./)+)browser(/|$)',
+  message: 'sdk-ai/browser is browser-only: sdk-ai/server must not import it.',
+};
+const restrictImports = patterns => ({ 'no-restricted-imports': [SDK_AI_BOUNDARY_LEVEL, { patterns }] });
+
 export default [
   {
     ignores: [
@@ -74,6 +109,25 @@ export default [
       'prefer-const': 'warn', // Warn instead of error
       'no-case-declarations': 'warn', // Warn on case declarations
     },
+  },
+  // sdk-ai boundary. Each block lists every pattern for its files: a later block replaces the rule options of an earlier one.
+  {
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    ignores: ['src/app/api/**', 'src/lib/infrastructure/**', 'src/lib/sdk-ai/**'],
+    rules: restrictImports([{ ...sdkAiServerImports, regex: '^@/lib/sdk-ai/server(/|$)' }]),
+  },
+  {
+    files: ['src/lib/sdk-ai/**/*.{js,jsx,ts,tsx}'],
+    ignores: ['src/lib/sdk-ai/browser/**', 'src/lib/sdk-ai/server/**'],
+    rules: restrictImports([sdkAiAppImports, sdkAiRelativeAppImports, sdkAiFrameworkImports, sdkAiServerImports]),
+  },
+  {
+    files: ['src/lib/sdk-ai/browser/**/*.{js,jsx,ts,tsx}'],
+    rules: restrictImports([sdkAiAppImports, sdkAiRelativeAppImports, sdkAiFrameworkImports, sdkAiServerImports]),
+  },
+  {
+    files: ['src/lib/sdk-ai/server/**/*.{js,jsx,ts,tsx}'],
+    rules: restrictImports([sdkAiAppImports, sdkAiRelativeAppImports, sdkAiFrameworkImports, sdkAiBrowserImports]),
   },
   // Override for Storybook files - allow hooks in render functions and unescaped entities
   {
