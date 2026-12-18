@@ -5,5 +5,6 @@ module.exports = {
       '<rootDir>/test/hook/jest.hook.config.js',
       '<rootDir>/test/gateway/jest.gateway.config.js',
       '<rootDir>/test/sdk/jest.sdk.config.js',
+      '<rootDir>/test/sdk-ai/jest.sdk-ai.config.js',
     ],
   }

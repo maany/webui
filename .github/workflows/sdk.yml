@@ -23,4 +23,5 @@ jobs:
         run: npm install
       - name: Run SDK Tests
         run: npm run test:sdk
-    
+      - name: Run sdk-ai Tests
+        run: npm run test:sdk-ai
